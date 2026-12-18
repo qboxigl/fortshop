@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FortShop — Маркетплейс подарков Fortnite</title>
+  <style>
+    body { background: #13131f; color: #fff; font-family: sans-serif; margin: 0; padding: 20px; }
+    .container { max-width: 520px; margin: 0 auto; background: #1e1e2e; padding: 22px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+    h2, h3 { margin-top: 0; color: #00d2ff; }
+    .nav { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .nav button { flex: 1; padding: 10px; background: #2b2b3d; color: #fff; border: 1px solid #444; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .nav button.active { background: #5865F2; border-color: #5865F2; }
+    .card { background: #252536; padding: 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #333; }
+    input, select { width: 100%; padding: 10px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #444; background: #2b2b3d; color: #fff; box-sizing: border-box; font-size: 14px; }
+    .btn-primary { width: 100%; padding: 12px; background: #5865F2; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
+    .btn-green { width: 100%; padding: 12px; background: #00b862; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
+    .btn-small { padding: 8px 12px; font-size: 13px; width: auto; }
+    .price-tag { color: #00ff88; font-weight: bold; font-size: 16px; }
+    .hidden { display: none; }
+    #chat-messages { height: 220px; overflow-y: auto; background: #181824; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #333; font-size: 13px; }
+    .msg { margin-bottom: 8px; padding: 6px 10px; background: #2b2b3d; border-radius: 6px; }
+    .msg.mine { background: #3b428a; margin-left: 20%; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h2 style="margin: 0;">FortShop P2P</h2>
+    <div id="user-info" style="font-size: 13px; color: #00ff88;">Не авторизован</div>
+  </div>
+
+  <!-- Навигация -->
+  <div class="nav">
+    <button onclick="showTab('market')" id="tab-market" class="active">Витрина</button>
+    <button onclick="showTab('sell')" id="tab-sell">+ Продать</button>
+    <button onclick="showTab('orders')" id="tab-orders">Мои сделки</button>
+    <button onclick="showTab('auth')" id="tab-auth">Профиль</button>
+  </div>
+
+  <!-- ВКЛАДКА 1: ВИТРИНА ТОВАРОВ -->
+  <div id="view-market">
+    <p style="font-size: 13px; color: #ccc;">
+      Покупка через подарок. <strong style="color: #ffcc00;">После оплаты нужно 48 часов дружбы в Fortnite для отправки подарка.</strong>
+    </p>
+    <div id="items-list"></div>
+  </div>
+
+  <!-- ВКЛАДКА 2: ВЫСТАВИТЬ ТОВАР -->
+  <div id="view-sell" class="hidden">
+    <h3>Выставить предмет / В-баксы</h3>
+    <p style="font-size: 12px; color: #aaa;">Вы получите <strong>90%</strong> от суммы сделки на баланс после подтверждения покупателем. Комиссия площадки — 10%.</p>
+    <input type="text" id="sell-title" placeholder="Название (например: Любой скин за 1500 ВБ)">
+    <input type="number" id="sell-vbucks" placeholder="Количество В-баксов (например: 1500)">
+    <input type="number" id="sell-price" placeholder="Цена в рублях (например: 1040)" oninput="calcSellerPayout()">
+    <div style="margin-bottom: 12px; font-size: 13px; color: #00ff88;">
+      Ваша выплата (90%): <span id="seller-payout-preview">0</span> руб.
+    </div>
+    <button class="btn-primary" onclick="createItem()">Опубликовать лот</button>
+  </div>
+
+  <!-- ВКЛАДКА 3: МОИ СДЕЛКИ И ЧАТ -->
+  <div id="view-orders" class="hidden">
+    <h3>Активные сделки</h3>
+    <div id="orders-list"></div>
+
+    <!-- Окно чата выбранного заказа -->
+    <div id="chat-section" class="hidden" style="margin-top: 20px; border-top: 1px solid #444; padding-top: 15px;">
+      <h4 style="margin-top: 0; color: #00d2ff;">Чат по заказу #<span id="active-order-short"></span></h4>
+      <div id="chat-messages"></div>
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="chat-input" placeholder="Напишите ник Epic Games или сообщение..." style="margin-bottom: 0;">
+        <button class="btn-primary" style="width: auto; padding: 0 16px;" onclick="sendChatMessage()">Отправить</button>
+      </div>
+      <button id="confirm-btn" class="btn-green hidden" style="margin-top: 12px;" onclick="confirmGiftReceived()">
+        Подарок получен (перевести 90% продавцу)
+      </button>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 4: АВТОРИЗАЦИЯ И БАЛАНС -->
+  <div id="view-auth" class="hidden">
+    <div id="auth-form">
+      <h3>Вход / Регистрация</h3>
+      <input type="email" id="auth-email" placeholder="Ваш Email (любой для теста)">
+      <input type="password" id="auth-password" placeholder="Пароль (минимум 6 символов)">
+      <button class="btn-primary" onclick="signInOrUp()">Войти или зарегистрироваться</button>
+    </div>
+    <div id="profile-panel" class="hidden">
+      <h3>Личный кабинет</h3>
+      <div class="card">
+        <div>Email: <strong id="prof-email"></strong></div>
+        <div style="margin-top: 8px;">Баланс (90% с продаж): <span class="price-tag"><span id="prof-balance">0</span> руб.</span></div>
+      </div>
+      <button class="btn-green" onclick="requestWithdraw()">Вывести средства на карту РФ</button>
+      <button class="btn-primary" style="background: #444; margin-top: 10px;" onclick="signOut()">Выйти</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Демо-база данных прямо в памяти браузера
+  const defaultItems = [
+    { id: '101', seller_email: 'pro_seller@mail.ru', title: 'Любой скин из магазина', vbucks: 1500, price: 990, status: 'active' },
+    { id: '102', seller_email: 'vbucks_king@bk.ru', title: 'Боевой пропуск (подарком)', vbucks: 950, price: 650, status: 'active' }
+  ];
+
+  let items = JSON.parse(localStorage.getItem('fs_items')) || defaultItems;
+  let orders = JSON.parse(localStorage.getItem('fs_orders')) || [];
+  let messages = JSON.parse(localStorage.getItem('fs_messages')) || [];
+  let currentUser = JSON.parse(localStorage.getItem('fs_user')) || null;
+  let currentOrder = null;
+
+  function saveState() {
+    localStorage.setItem('fs_items', JSON.stringify(items));
+    localStorage.setItem('fs_orders', JSON.stringify(orders));
+    localStorage.setItem('fs_messages', JSON.stringify(messages));
+    localStorage.setItem('fs_user', JSON.stringify(currentUser));
+  }
+
+  function showTab(tabName) {
+    ['market', 'sell', 'orders', 'auth'].forEach(t => {
+      document.getElementById('view-' + t).classList.add('hidden');
+      document.getElementById('tab-' + t).classList.remove('active');
+    });
+    document.getElementById('view-' + tabName).classList.remove('hidden');
+    document.getElementById('tab-' + tabName).classList.add('active');
+
+    if (tabName === 'market') loadItems();
+    if (tabName === 'orders') loadOrders();
+    if (tabName === 'auth') updateAuthUI();
+  }
+
+  function signInOrUp() {
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value.trim();
+    if (!email || password.length < 4) return alert('Введите email и пароль');
+
+    currentUser = { email: email, balance: currentUser?.balance || 0 };
+    saveState();
+    updateAuthUI();
+    alert('Вы успешно вошли!');
+  }
+
+  function signOut() {
+    currentUser = null;
+    localStorage.removeItem('fs_user');
+    updateAuthUI();
+  }
+
+  function updateAuthUI() {
+    if (currentUser) {
+      document.getElementById('auth-form').classList.add('hidden');
+      document.getElementById('profile-panel').classList.remove('hidden');
+      document.getElementById('prof-email').textContent = currentUser.email;
+      document.getElementById('prof-balance').textContent = currentUser.balance.toFixed(2);
+      document.getElementById('user-info').textContent = `Баланс: ${currentUser.balance.toFixed(0)} ₽`;
+    } else {
+      document.getElementById('auth-form').classList.remove('hidden');
+      document.getElementById('profile-panel').classList.add('hidden');
+      document.getElementById('user-info').textContent = 'Не авторизован';
+    }
+  }
+
+  function calcSellerPayout() {
+    const price = parseFloat(document.getElementById('sell-price').value) || 0;
+    document.getElementById('seller-payout-preview').textContent = (price * 0.90).toFixed(2);
+  }
+
+  function createItem() {
+    if (!currentUser) return alert('Сначала войдите в профиль!');
+    const title = document.getElementById('sell-title').value.trim();
+    const vbucks = parseInt(document.getElementById('sell-vbucks').value);
+    const price = parseFloat(document.getElementById('sell-price').value);
+
+    if (!title || !vbucks || !price) return alert('Заполните все поля');
+
+    items.unshift({
+      id: Date.now().toString(),
+      seller_email: currentUser.email,
+      title, vbucks, price,
+      status: 'active'
+    });
+    saveState();
+    alert('Товар выставлен на витрину!');
+    document.getElementById('sell-title').value = '';
+    document.getElementById('sell-vbucks').value = '';
+    document.getElementById('sell-price').value = '';
+    showTab('market');
+  }
+
+  function loadItems() {
+    const activeItems = items.filter(i => i.status === 'active');
+    const container = document.getElementById('items-list');
+    if (activeItems.length === 0) {
+      container.innerHTML = '<p style="color:#888;">Пока нет активных объявлений. Будьте первым!</p>';
+      return;
+    }
+
+    container.innerHTML = activeItems.map(item => `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>${item.title} (${item.vbucks} ВБ)</strong>
